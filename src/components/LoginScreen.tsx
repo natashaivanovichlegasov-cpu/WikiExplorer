@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { signInWithPopup } from 'firebase/auth';
 import {
   AlertCircle,
@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { auth, googleProvider } from '../lib/firebase';
+import { syncPageSeo } from '../lib/seo';
 import { LGPD_POLICY_VERSION } from '../types/wiki';
 import type { LegalTab } from './LegalModal';
 
@@ -30,6 +31,10 @@ export function LoginScreen() {
       return false;
     }
   });
+
+  useEffect(() => {
+    syncPageSeo();
+  }, []);
 
   const handleDismissStorageNotice = () => {
     setStorageNoticeDismissed(true);

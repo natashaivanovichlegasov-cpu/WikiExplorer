@@ -3,21 +3,86 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>WikiExplorer — Wiki em Árvore</title>
+    <title>WikiExplorer – Wiki em Pastas e Sintaxe Wikidot</title>
     <meta
       name="description"
-      content="Wiki em TypeScript inspirada na simplicidade do Wikidot, com navegação em pastas estilo Explorador de Arquivos do Windows, login com Google e armazenamento no Firebase."
+      content="Organize artigos com sintaxe Wikidot em pastas estilo Explorador de Arquivos. Crie, revise e gerencie sua wiki pessoal online no WikiExplorer."
     />
-    <meta property="og:title" content="WikiExplorer — Wiki em Árvore" />
+    <meta
+      name="keywords"
+      content="WikiExplorer, wiki, Wikidot, alternativa MediaWiki, WazzimaGiygg, Natasha Ivanovich Legasov, base de conhecimento, wiki em pastas, explorador de arquivos"
+    />
+    <meta name="author" content="Natasha Ivanovich Legasov" />
+    <meta
+      name="robots"
+      content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"
+    />
+    <meta name="googlebot" content="index, follow" />
+    <meta name="theme-color" content="#0067C0" />
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="WikiExplorer" />
+    <meta property="og:title" content="WikiExplorer – Wiki em Pastas e Sintaxe Wikidot" />
     <meta
       property="og:description"
-      content="Wiki em TypeScript inspirada na simplicidade do Wikidot, com navegação em pastas estilo Explorador de Arquivos do Windows, login com Google e armazenamento no Firebase."
+      content="Organize artigos com sintaxe Wikidot em pastas estilo Explorador de Arquivos. Crie, revise e gerencie sua wiki pessoal online no WikiExplorer."
     />
-    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/assets/aistudio/image_2db96198.png" />
+    <meta property="og:image:alt" content="Emblema oficial do WikiExplorer" />
+
+    <!-- Twitter / X Cards -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="WikiExplorer – Wiki em Pastas e Sintaxe Wikidot" />
+    <meta
+      name="twitter:description"
+      content="Organize artigos com sintaxe Wikidot em pastas estilo Explorador de Arquivos. Crie, revise e gerencie sua wiki pessoal online no WikiExplorer."
+    />
+    <meta name="twitter:image" content="/assets/aistudio/image_2db96198.png" />
+
+    <!-- Favicon -->
     <link rel="icon" type="image/png" href="/assets/aistudio/image_2db96198.png" />
     <link rel="shortcut icon" type="image/png" href="/assets/aistudio/image_2db96198.png" />
     <link rel="apple-touch-icon" href="/assets/aistudio/image_2db96198.png" />
+
+    <!-- Schema.org JSON-LD -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "WikiExplorer",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "All",
+            "inLanguage": "pt-BR",
+            "description": "Organize artigos com sintaxe Wikidot em pastas estilo Explorador de Arquivos. Crie, revise e gerencie sua wiki pessoal online no WikiExplorer.",
+            "author": {
+              "@type": "Person",
+              "name": "Natasha Ivanovich Legasov"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "WazzimaGiygg"
+            },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "BRL"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "name": "WikiExplorer",
+            "alternateName": "WikiExplorer – Wiki em Árvore",
+            "inLanguage": "pt-BR",
+            "description": "Protótipo leve de Wiki alternativa a MediaWiki com sintaxe Wikidot e navegação em pastas estilo Explorador de Arquivos."
+          }
+        ]
+      }
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -27,6 +92,21 @@
   </head>
   <body class="bg-white text-slate-900 antialiased">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:720px;margin:40px auto;padding:24px;font-family:sans-serif;line-height:1.6;">
+        <h1>WikiExplorer – Wiki em Pastas e Sintaxe Wikidot</h1>
+        <p>
+          WikiExplorer é um projeto realizado por Natasha Ivanovich Legasov para protótipos de
+          Wikis alternativas a MediaWiki, com parceria ao ecossistema WazzimaGiygg.
+        </p>
+        <p>
+          Organize seus artigos com a leveza da sintaxe Wikidot em uma árvore de pastas inspirada no
+          Explorador de Arquivos, com histórico de revisões, infoboxes, predefinições, páginas de
+          usuário e conformidade com a LGPD. Ative o JavaScript no navegador para utilizar a
+          aplicação.
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

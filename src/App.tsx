@@ -14,6 +14,7 @@ import { FolderView } from './components/FolderView';
 import type { LegalTab } from './components/LegalModal';
 import { LoginScreen } from './components/LoginScreen';
 import { auth } from './lib/firebase';
+import { syncPageSeo } from './lib/seo';
 import {
   createArticle,
   createFolder,
@@ -254,6 +255,14 @@ function WikiWorkspace() {
     if (currentLocation.kind !== 'article') return null;
     return articles.find((a) => a.id === currentLocation.articleId) || null;
   }, [currentLocation, articles]);
+
+  useEffect(() => {
+    if (activeSection === 'wiki' && activeArticle) {
+      syncPageSeo({ title: `${activeArticle.title} – WikiExplorer` });
+    } else {
+      syncPageSeo();
+    }
+  }, [activeSection, activeArticle]);
 
   const openRandomArticle = useCallback(() => {
     if (articles.length === 0) return;
