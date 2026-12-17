@@ -1,0 +1,464 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado do usuário autenticado via Google com status de acesso.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "status", "createdAt", "updatedAt"]
+    },
+    "UserWikiPage": {
+      "title": "UserWikiPage",
+      "description": "Página pessoal e página de discussão (talk) de cada usuário no WikiExplorer.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "pageType": {
+          "type": "string",
+          "enum": ["personal", "talk"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerName",
+        "pageType",
+        "title",
+        "content",
+        "isPublic",
+        "revision",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DiscussionMessage": {
+      "title": "DiscussionMessage",
+      "description": "Mensagem postada na página de discussão de um usuário.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "pageId", "authorId", "authorName", "body", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Registro de administradores autorizados a acessar o painel administrativo.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "grantedBy", "createdAt"]
+    },
+    "SystemExtension": {
+      "title": "SystemExtension",
+      "description": "Extensão classificada como arquivo de aplicação editável armazenada na hierarquia Sistema/Extensões.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "folderPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "language": {
+          "type": "string",
+          "enum": ["typescript", "javascript", "json"]
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "folderPath",
+        "description",
+        "language",
+        "code",
+        "enabled",
+        "version",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WikiFolder": {
+      "title": "WikiFolder",
+      "description": "Pasta hierárquica no estilo Explorador de Arquivos do Windows para organizar artigos da Wiki.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "parentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^(root|[a-zA-Z0-9_\\-]+)$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "name", "parentId", "createdAt", "updatedAt"]
+    },
+    "WikiArticle": {
+      "title": "WikiArticle",
+      "description": "Artigo Wiki no formato simples inspirado no Wikidot, armazenado dentro de uma pasta.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "folderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^(root|[a-zA-Z0-9_\\-]+)$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "tags": {
+          "type": "array",
+          "description": "Lista limitada a no máximo 10 tags curtas para classificação."
+        },
+        "revision": {
+          "type": "number"
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "isLocked": {
+          "type": "boolean",
+          "description": "Indica se o artigo está protegido por administrador contra edições ou exclusão acidental."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "authorName",
+        "folderId",
+        "slug",
+        "title",
+        "content",
+        "tags",
+        "revision",
+        "isPinned",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WikiRevision": {
+      "title": "WikiRevision",
+      "description": "Snapshot imutável de revisão de um artigo Wiki para histórico estilo Wikidot.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "articleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "revision": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "articleId",
+        "ownerId",
+        "authorName",
+        "title",
+        "content",
+        "summary",
+        "revision",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Dados privados do usuário Google autenticado e status de acesso."
+    },
+    "/userPages/{pageId}": {
+      "schema": { "$ref": "#/entities/UserWikiPage" },
+      "description": "Páginas pessoais e páginas de discussão de cada usuário no WikiExplorer."
+    },
+    "/userPages/{pageId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DiscussionMessage" },
+      "description": "Mensagens da página de discussão de um usuário."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administradores autorizados a gerenciar usuários, banco Firebase e extensões do sistema."
+    },
+    "/extensions/{extensionId}": {
+      "schema": { "$ref": "#/entities/SystemExtension" },
+      "description": "Extensões do sistema classificadas como arquivos de aplicações editáveis."
+    },
+    "/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/WikiFolder" },
+      "description": "Pastas da árvore estilo Explorador de Arquivos pertencentes ao usuário."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/WikiArticle" },
+      "description": "Artigos da Wiki classificados por pasta pertencentes ao usuário."
+    },
+    "/articles/{articleId}/revisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/WikiRevision" },
+      "description": "Histórico imutável de revisões de cada artigo Wiki."
+    }
+  }
+}

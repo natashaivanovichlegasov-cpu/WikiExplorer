@@ -1,0 +1,6 @@
+{
+  "name": "WikiExplorer",
+  "description": "Wiki em TypeScript inspirada na simplicidade do Wikidot, com navegação em pastas estilo Explorador de Arquivos do Windows, login com Google e armazenamento no Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
