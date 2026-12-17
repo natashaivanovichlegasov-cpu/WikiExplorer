@@ -2,6 +2,7 @@ import { useDeferredValue, useRef, useState } from 'react';
 import {
   AlignCenter,
   Bold,
+  Bot,
   Code,
   Columns2,
   Eye,
@@ -18,6 +19,11 @@ import {
   Tag,
   X,
 } from 'lucide-react';
+import {
+  applyBotPredefinicao,
+  verifyArticleWithBot,
+  type BotVerificationResult,
+} from '../lib/articleBot';
 import { WIKI_TEMPLATE_PRESETS } from '../lib/wikiTemplates';
 import {
   MAX_CONTENT_LEN,
@@ -73,6 +79,8 @@ export function ArticleEditor({
   const [summary, setSummary] = useState('');
   const [previewMode, setPreviewMode] = useState<'edit' | 'split' | 'preview'>('split');
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [autoBotCheck, setAutoBotCheck] = useState(true);
+  const [botDraftReport, setBotDraftReport] = useState<BotVerificationResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -103,6 +111,28 @@ export function ArticleEditor({
     });
   };
 
+  const handleRunDraftBot = () => {
+    const cleanSlug = slugify(slug.trim() || title.trim() || 'pagina');
+    const parsedTags = sanitizeTags(tagsInput.split(','));
+    const report = verifyArticleWithBot(
+      { title: title.trim(), slug: cleanSlug, content, tags: parsedTags },
+      articles
+    );
+    setBotDraftReport(report);
+  };
+
+  const handleApplyDraftPredefinicao = () => {
+    const cleanSlug = slugify(slug.trim() || title.trim() || 'pagina');
+    const parsedTags = sanitizeTags(tagsInput.split(','));
+    const report = verifyArticleWithBot(
+      { title: title.trim(), slug: cleanSlug, content, tags: parsedTags },
+      articles
+    );
+    const applied = applyBotPredefinicao(content, report);
+    setContent(applied.nextContent.slice(0, MAX_CONTENT_LEN));
+    setBotDraftReport(report);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -115,15 +145,30 @@ export function ArticleEditor({
     const cleanSlug = slugify(slug.trim() || cleanTitle);
     const parsedTags = sanitizeTags(tagsInput.split(','));
 
+    let finalContent = content;
+    let finalSummary = summary.trim();
+
+    if (autoBotCheck) {
+      const botResult = verifyArticleWithBot(
+        { title: cleanTitle, slug: cleanSlug, content, tags: parsedTags },
+        articles
+      );
+      const applied = applyBotPredefinicao(content, botResult);
+      finalContent = applied.nextContent.slice(0, MAX_CONTENT_LEN);
+      if (applied.inserted && !finalSummary) {
+        finalSummary = `Edição com predefinição WikiBot (${botResult.issues.length} pendência(s))`;
+      }
+    }
+
     setSaving(true);
     try {
       await onSave({
         title: cleanTitle,
         slug: cleanSlug,
         folderId,
-        content,
+        content: finalContent,
         tags: parsedTags,
-        summary: summary.trim(),
+        summary: finalSummary,
       });
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : 'Erro ao salvar artigo.');
@@ -381,34 +426,84 @@ export function ArticleEditor({
             [[toc]]
           </button>
 
-          <div className="relative ml-auto">
+          <div className="flex items-center gap-1.5 ml-auto">
             <button
               type="button"
-              onClick={() => setTemplatesOpen((v) => !v)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
+              onClick={handleRunDraftBot}
+              title="Executar extensão de verificação por bot (WikiBot)"
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 cursor-pointer"
             >
-              <LayoutTemplate className="w-3.5 h-3.5 text-[#0067C0]" />
-              <span>Predefinições</span>
+              <Bot className="w-3.5 h-3.5" />
+              <span>Verificar (Bot)</span>
             </button>
-            {templatesOpen && (
-              <div className="absolute right-0 mt-1 w-72 bg-white border border-slate-200 rounded shadow-lg z-30 p-1.5 space-y-0.5">
-                {WIKI_TEMPLATE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => {
-                      insertSnippet(preset.snippet);
-                      setTemplatesOpen(false);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded hover:bg-slate-100 cursor-pointer"
-                  >
-                    <div className="text-xs font-medium text-slate-900">{preset.label}</div>
-                    <div className="text-[11px] text-slate-500">{preset.description}</div>
-                  </button>
-                ))}
-              </div>
-            )}
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setTemplatesOpen((v) => !v)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
+              >
+                <LayoutTemplate className="w-3.5 h-3.5 text-[#0067C0]" />
+                <span>Predefinições</span>
+              </button>
+              {templatesOpen && (
+                <div className="absolute right-0 mt-1 w-72 bg-white border border-slate-200 rounded shadow-lg z-30 p-1.5 space-y-0.5">
+                  {WIKI_TEMPLATE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        insertSnippet(preset.snippet);
+                        setTemplatesOpen(false);
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded hover:bg-slate-100 cursor-pointer"
+                    >
+                      <div className="text-xs font-medium text-slate-900">{preset.label}</div>
+                      <div className="text-[11px] text-slate-500">{preset.description}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
+        </div>
+      )}
+
+      {botDraftReport && (
+        <div className="px-5 py-2.5 bg-amber-50/70 border-b border-amber-200 text-xs text-slate-800 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-amber-950">
+              <Bot className="w-3.5 h-3.5 text-amber-700" />
+              <span>{botDraftReport.summaryLine}</span>
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleApplyDraftPredefinicao}
+                className="px-2.5 py-1 rounded bg-white border border-amber-300 text-amber-900 font-medium hover:bg-amber-100 cursor-pointer"
+              >
+                {botDraftReport.issues.length > 0
+                  ? 'Inserir Predefinição no Texto'
+                  : 'Limpar Predefinição'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBotDraftReport(null)}
+                className="text-slate-600 hover:underline cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+          {botDraftReport.issues.length > 0 && (
+            <ul className="pl-5 list-disc space-y-0.5 text-amber-950">
+              {botDraftReport.issues.map((issue) => (
+                <li key={issue.id}>
+                  <strong className="font-semibold">{issue.title}:</strong> {issue.detail}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
@@ -477,9 +572,20 @@ export function ArticleEditor({
             className="flex-1 px-3 py-1 text-xs bg-white border border-slate-200 rounded focus:outline-none focus:border-[#0067C0]"
           />
         </div>
-        <span className="text-[11px] text-slate-500 font-mono tabular-nums">
-          {content.length.toLocaleString('pt-BR')} / {MAX_CONTENT_LEN.toLocaleString('pt-BR')} caracteres
-        </span>
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={autoBotCheck}
+              onChange={(e) => setAutoBotCheck(e.target.checked)}
+              className="rounded border-slate-300 text-[#0067C0]"
+            />
+            <span>WikiBot automático ao salvar</span>
+          </label>
+          <span className="text-[11px] text-slate-500 font-mono tabular-nums">
+            {content.length.toLocaleString('pt-BR')} / {MAX_CONTENT_LEN.toLocaleString('pt-BR')} caracteres
+          </span>
+        </div>
       </div>
     </form>
   );

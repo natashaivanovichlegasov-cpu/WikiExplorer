@@ -635,7 +635,7 @@ export async function updateArticle(
     batch.set(doc(db, 'articles', cleanId, 'revisions', revisionId), {
       id: revisionId,
       articleId: cleanId,
-      ownerId: cleanOwner,
+      ownerId: article.ownerId || cleanOwner,
       authorName: cleanAuthor,
       title: cleanTitle,
       content: cleanContent,

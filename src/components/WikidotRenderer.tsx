@@ -1,5 +1,14 @@
 import { memo, useMemo, useState, type ReactNode } from 'react';
-import { Check, Copy, ExternalLink, Info, AlertTriangle, ImageOff, Tag } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bot,
+  Check,
+  Copy,
+  ExternalLink,
+  ImageOff,
+  Info,
+  Tag,
+} from 'lucide-react';
 import {
   parseWikidot,
   type TextAlign,
@@ -320,6 +329,66 @@ export const WikidotRenderer = memo(function WikidotRenderer({
               ))}
             </div>
           </div>
+        );
+      }
+      case 'template': {
+        const isError = block.attrs.tipo === 'erro';
+        const isBot = Boolean(block.attrs.bot);
+        const dateLabel = block.attrs.data;
+        return (
+          <aside
+            key={key}
+            aria-label="Predefinição de revisão do artigo"
+            className={`my-4 rounded border overflow-hidden text-sm ${
+              isError
+                ? 'border-red-200 bg-red-50/60 text-red-950'
+                : isBot || block.attrs.tipo === 'revisao'
+                ? 'border-amber-200 bg-amber-50/70 text-amber-950'
+                : 'border-[#CFE4F7] bg-[#EFF6FC]/70 text-slate-800'
+            }`}
+          >
+            <div
+              className={`px-3.5 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs font-semibold ${
+                isError
+                  ? 'border-red-200/80 bg-red-100/60 text-red-900'
+                  : isBot || block.attrs.tipo === 'revisao'
+                  ? 'border-amber-200/80 bg-amber-100/60 text-amber-900'
+                  : 'border-[#CFE4F7] bg-[#E5F1FB]/80 text-[#004E98]'
+              }`}
+            >
+              <div className="flex items-center gap-1.5">
+                {isBot ? (
+                  <Bot className="w-3.5 h-3.5 shrink-0" />
+                ) : isError ? (
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Info className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>
+                  {isBot
+                    ? `Predefinição · Verificação por Bot (${block.attrs.bot})`
+                    : `Predefinição${block.attrs.tipo ? ` · ${block.attrs.tipo}` : ''}`}
+                </span>
+              </div>
+              {dateLabel && (
+                <span className="font-mono text-[11px] font-normal opacity-80 tabular-nums">
+                  {dateLabel}
+                </span>
+              )}
+            </div>
+            <div className="px-4 py-3 space-y-2 text-[13px] leading-relaxed">
+              {block.lines.map((line, i) => (
+                <p key={`${key}-l-${i}`}>{renderInlines(line, `${key}-l-${i}`)}</p>
+              ))}
+              {block.items.length > 0 && (
+                <ul className="pl-5 list-disc space-y-1">
+                  {block.items.map((item, i) => (
+                    <li key={`${key}-it-${i}`}>{renderInlines(item, `${key}-it-${i}`)}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </aside>
         );
       }
       case 'table':

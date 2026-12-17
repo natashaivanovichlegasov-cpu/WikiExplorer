@@ -11,7 +11,9 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
+import { applyBotPredefinicao, verifyArticleWithBot } from './articleBot';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { updateArticle } from './wikiService';
 import {
   generateSafeId,
   ID_REGEX,
@@ -27,6 +29,7 @@ import {
   type SystemExtension,
   type UserProfile,
   type UserStatus,
+  type WikiArticle,
 } from '../types/wiki';
 
 export interface FirestoreJsonDoc {
@@ -409,6 +412,39 @@ export const defaultShortcuts: WikidotShortcut[] = [
     },
     {
       id: generateSafeId('ext'),
+      name: 'bot-verificador-artigos.app.ts',
+      folderPath: SYSTEM_EXTENSIONS_BASE_PATH,
+      description:
+        'Extensão WikiBot: verifica artigos automaticamente e insere uma predefinição listando erros, falta de fontes, esboços e links quebrados.',
+      language: 'typescript',
+      enabled: true,
+      version: '1.0.0',
+      updatedBy: cleanAuthor,
+      code: `// Extensão WikiBot - Verificação Automática de Artigos
+export const BOT_NAME = 'WikiBot';
+export const BOT_RULES = {
+  minWords: 25,
+  minWordsForSources: 40,
+  checkBrokenLinks: true,
+  checkInsecureLinks: true,
+  checkCategories: true,
+  checkHeadings: true,
+  checkUnclosedSyntax: true,
+  checkQualityAndPlaceholders: true,
+};
+
+export function formatPredefinicao(issues: Array<{ severity: string; title: string; detail: string }>, dateLabel: string): string {
+  const tipo = issues.some((i) => i.severity === 'erro') ? 'erro' : 'revisao';
+  return [
+    \`[[predefinicao bot="WikiBot" tipo="\${tipo}" data="\${dateLabel}"]]\`,
+    '**Verificação Automática (WikiBot):** Este artigo necessita de revisão pelos seguintes motivos:',
+    ...issues.map((i) => \`* **[\${i.severity.toUpperCase()}] \${i.title}:** \${i.detail}\`),
+    '[[/predefinicao]]',
+  ].join('\\n');
+}`,
+    },
+    {
+      id: generateSafeId('ext'),
       name: 'exportador-json.app.json',
       folderPath: SYSTEM_EXTENSIONS_BASE_PATH,
       description: 'Configuração de manifesto para exportação estruturada da Wiki.',
@@ -439,4 +475,90 @@ export const defaultShortcuts: WikidotShortcut[] = [
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'extensions');
   }
+}
+
+export async function ensureBotExtensionInstalled(authorName: string): Promise<SystemExtension> {
+  return createSystemExtension(authorName, {
+    name: 'bot-verificador-artigos.app.ts',
+    folderPath: SYSTEM_EXTENSIONS_BASE_PATH,
+    description:
+      'Extensão WikiBot: verifica artigos automaticamente e insere uma predefinição listando erros, falta de fontes, esboços e links quebrados.',
+    language: 'typescript',
+    enabled: true,
+    version: '1.0.0',
+    code: `// Extensão WikiBot - Verificação Automática de Artigos
+export const BOT_NAME = 'WikiBot';
+export const BOT_RULES = {
+  minWords: 25,
+  minWordsForSources: 40,
+  checkBrokenLinks: true,
+  checkInsecureLinks: true,
+  checkCategories: true,
+  checkHeadings: true,
+  checkUnclosedSyntax: true,
+  checkQualityAndPlaceholders: true,
+};`,
+  });
+}
+
+export async function runBotScanAcrossWiki(
+  adminUid: string,
+  adminName: string
+): Promise<{ scanned: number; flagged: number; updated: number; clean: number }> {
+  let allArticles: WikiArticle[] = [];
+  try {
+    const snap = await getDocs(query(collection(db, 'articles'), limit(300)));
+    allArticles = snap.docs.map((d) => d.data() as WikiArticle);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'articles');
+  }
+
+  let flagged = 0;
+  let updated = 0;
+  let clean = 0;
+
+  for (const art of allArticles) {
+    const result = verifyArticleWithBot(
+      {
+        title: art.title,
+        slug: art.slug,
+        content: art.content,
+        tags: art.tags,
+      },
+      allArticles
+    );
+
+    if (result.issues.length > 0) {
+      flagged += 1;
+    } else {
+      clean += 1;
+    }
+
+    const applied = applyBotPredefinicao(art.content, result);
+    if (applied.changed) {
+      const summary = applied.inserted
+        ? `WikiBot: predefinição inserida (${result.issues.length} pendência(s))`
+        : 'WikiBot: predefinição removida após resolução';
+      await updateArticle(
+        adminUid,
+        `${adminName} (WikiBot)`,
+        art,
+        {
+          title: art.title,
+          slug: art.slug,
+          content: applied.nextContent,
+          tags: art.tags,
+        },
+        summary
+      );
+      updated += 1;
+    }
+  }
+
+  return {
+    scanned: allArticles.length,
+    flagged,
+    updated,
+    clean,
+  };
 }

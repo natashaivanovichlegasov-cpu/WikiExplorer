@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Bot,
   Check,
   Copy,
   Download,
@@ -7,14 +8,18 @@ import {
   FolderInput,
   History,
   Lock,
-  ShieldCheck,
   Star,
   Trash2,
   Unlock,
 } from 'lucide-react';
 import type { Timestamp } from 'firebase/firestore';
+import {
+  applyBotPredefinicao,
+  hasBotPredefinicao,
+  verifyArticleWithBot,
+} from '../lib/articleBot';
 import { downloadSingleArticleJson } from '../lib/wikiExport';
-import { auditArticleQuality, getArticleAllCategories } from '../lib/wikiTemplates';
+import { getArticleAllCategories } from '../lib/wikiTemplates';
 import type { WikiArticle, WikiFolder } from '../types/wiki';
 import { WikidotRenderer } from './WikidotRenderer';
 
@@ -29,6 +34,7 @@ interface ArticleViewProps {
   onDelete: () => void;
   onTogglePin: () => void;
   onToggleLock: () => void;
+  onApplyBotCheck?: (nextContent: string, summary: string) => Promise<void>;
   onOpenArticle: (articleId: string) => void;
   onOpenCategory: (category: string) => void;
   onCreateMissingArticle: (suggestedSlug: string, suggestedTitle: string) => void;
@@ -56,12 +62,14 @@ export function ArticleView({
   onDelete,
   onTogglePin,
   onToggleLock,
+  onApplyBotCheck,
   onOpenArticle,
   onOpenCategory,
   onCreateMissingArticle,
 }: ArticleViewProps) {
   const [copiedLink, setCopiedLink] = useState(false);
-  const [showAudit, setShowAudit] = useState(false);
+  const [showBotPanel, setShowBotPanel] = useState(false);
+  const [applyingBot, setApplyingBot] = useState(false);
 
   const folderName =
     article.folderId === 'root'
@@ -73,12 +81,43 @@ export function ArticleView({
     : 0;
 
   const categories = useMemo(() => getArticleAllCategories(article), [article]);
-  const auditFindings = useMemo(
-    () => (showAudit ? auditArticleQuality(article, articles) : []),
-    [showAudit, article, articles]
+  const botReport = useMemo(
+    () =>
+      showBotPanel
+        ? verifyArticleWithBot(
+            {
+              title: article.title,
+              slug: article.slug,
+              content: article.content,
+              tags: article.tags,
+            },
+            articles
+          )
+        : null,
+    [showBotPanel, article, articles]
+  );
+
+  const hasExistingBotBanner = useMemo(
+    () => hasBotPredefinicao(article.content),
+    [article.content]
   );
 
   const isLockedForCurrentUser = Boolean(article.isLocked) && !isAdmin;
+
+  const handleApplyBotBanner = async () => {
+    if (!onApplyBotCheck || !botReport) return;
+    const applied = applyBotPredefinicao(article.content, botReport);
+    if (!applied.changed) return;
+    setApplyingBot(true);
+    try {
+      const summary = applied.inserted
+        ? `WikiBot: predefinição de revisão (${botReport.issues.length} pendência(s))`
+        : 'WikiBot: predefinição removida após resolução';
+      await onApplyBotCheck(applied.nextContent, summary);
+    } finally {
+      setApplyingBot(false);
+    }
+  };
 
   const handleCopyWikiLink = async () => {
     try {
@@ -191,31 +230,63 @@ export function ArticleView({
           )}
         </header>
 
-        {/* Optional lightweight quality audit panel */}
-        {showAudit && (
-          <div className="mt-4 p-4 rounded border border-slate-200 bg-[#F8FAFC] space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
-              <span>Verificação Automática de Qualidade (WikiBot Leve)</span>
-              <button
-                type="button"
-                onClick={() => setShowAudit(false)}
-                className="text-slate-500 hover:underline font-normal cursor-pointer"
-              >
-                Fechar
-              </button>
+        {/* WikiBot Verification Panel */}
+        {showBotPanel && botReport && (
+          <div className="mt-4 p-4 rounded border border-slate-200 bg-[#F8FAFC] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                <Bot className="w-4 h-4 text-[#0067C0]" />
+                <span>Verificação por Bot (WikiBot) · {botReport.summaryLine}</span>
+              </span>
+              <div className="flex items-center gap-3">
+                {!isLockedForCurrentUser &&
+                  onApplyBotCheck &&
+                  (botReport.issues.length > 0 || hasExistingBotBanner) && (
+                    <button
+                      type="button"
+                      disabled={applyingBot}
+                      onClick={handleApplyBotBanner}
+                      className="px-3 py-1 rounded text-xs font-medium text-white bg-[#0067C0] hover:bg-[#005A9E] disabled:opacity-60 cursor-pointer"
+                    >
+                      {applyingBot
+                        ? 'Aplicando...'
+                        : botReport.issues.length > 0
+                        ? hasExistingBotBanner
+                          ? 'Atualizar Predefinição no Artigo'
+                          : 'Inserir Predefinição no Artigo'
+                        : 'Remover Predefinição'}
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  onClick={() => setShowBotPanel(false)}
+                  className="text-xs text-slate-500 hover:underline font-normal cursor-pointer"
+                >
+                  Fechar
+                </button>
+              </div>
             </div>
-            {auditFindings.length === 0 ? (
+            {botReport.issues.length === 0 ? (
               <p className="text-xs text-emerald-700">
-                Nenhum problema estrutural ou link interno quebrado detectado neste artigo.
+                Nenhum erro estrutural, falta de fontes ou link quebrado encontrado pelo WikiBot.
               </p>
             ) : (
-              <ul className="space-y-1.5 text-xs">
-                {auditFindings.map((f) => (
+              <ul className="space-y-1.5 text-xs pl-4 list-disc">
+                {botReport.issues.map((issue) => (
                   <li
-                    key={f.id}
-                    className={f.severity === 'warning' ? 'text-amber-900' : 'text-slate-700'}
+                    key={issue.id}
+                    className={
+                      issue.severity === 'erro'
+                        ? 'text-red-900'
+                        : issue.severity === 'aviso'
+                        ? 'text-amber-900'
+                        : 'text-slate-700'
+                    }
                   >
-                    <strong className="font-semibold">{f.title}:</strong> {f.detail}
+                    <strong className="font-semibold">
+                      [{issue.severity.toUpperCase()}] {issue.title}:
+                    </strong>{' '}
+                    {issue.detail}
                   </li>
                 ))}
               </ul>
@@ -277,11 +348,11 @@ export function ArticleView({
             </button>
             <button
               type="button"
-              onClick={() => setShowAudit((v) => !v)}
+              onClick={() => setShowBotPanel((v) => !v)}
               className="inline-flex items-center gap-1.5 hover:text-[#0067C0] font-medium cursor-pointer"
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Auditoria</span>
+              <Bot className="w-3.5 h-3.5" />
+              <span>Verificar (Bot)</span>
             </button>
             <button
               type="button"

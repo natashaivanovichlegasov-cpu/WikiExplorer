@@ -639,7 +639,7 @@ function WikiWorkspace() {
             </Suspense>
           ) : effectiveSection === 'admin-extensions' && isAdmin ? (
             <Suspense fallback={<LazyPaneFallback />}>
-              <AdminExtensionsExplorer adminName={authorName} />
+              <AdminExtensionsExplorer adminUid={user.uid} adminName={authorName} />
             </Suspense>
           ) : effectiveSection === 'admin-users' && isAdmin ? (
             <Suspense fallback={<LazyPaneFallback />}>
@@ -784,6 +784,20 @@ function WikiWorkspace() {
                   onToggleLock={() =>
                     void toggleArticleLock(activeArticle.id, !activeArticle.isLocked)
                   }
+                  onApplyBotCheck={async (nextContent, summary) => {
+                    await updateArticle(
+                      user.uid,
+                      authorName,
+                      activeArticle,
+                      {
+                        title: activeArticle.title,
+                        slug: activeArticle.slug,
+                        content: nextContent,
+                        tags: activeArticle.tags,
+                      },
+                      summary
+                    );
+                  }}
                   onOpenArticle={openArticle}
                   onOpenCategory={openCategoryView}
                   onCreateMissingArticle={(suggestedSlug, suggestedTitle) =>

@@ -9,6 +9,16 @@ export interface WikiTemplatePreset {
 
 export const WIKI_TEMPLATE_PRESETS: WikiTemplatePreset[] = [
   {
+    id: 'predefinicao-revisao',
+    label: 'Predefinição de Revisão',
+    description: 'Banner estruturado apontando pendências ou erros no artigo.',
+    snippet: `[[predefinicao tipo="revisao"]]
+**Predefinição de Revisão:** Este artigo precisa de ajustes antes da versão final:
+* **Motivo:** Descreva o que precisa ser corrigido ou complementado.
+[[/predefinicao]]
+`,
+  },
+  {
     id: 'infobox',
     label: 'Ficha Técnica (Infobox)',
     description: 'Tabela estruturada de resumo no topo do artigo.',

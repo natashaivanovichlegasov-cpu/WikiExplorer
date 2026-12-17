@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Bot,
   ChevronDown,
   ChevronRight,
   FileCode2,
@@ -23,7 +24,9 @@ import type { Timestamp } from 'firebase/firestore';
 import {
   createSystemExtension,
   deleteSystemExtension,
+  ensureBotExtensionInstalled,
   loadSystemExtensions,
+  runBotScanAcrossWiki,
   seedStarterExtensions,
   updateSystemExtension,
 } from '../lib/adminService';
@@ -38,6 +41,7 @@ import {
 } from '../types/wiki';
 
 interface AdminExtensionsExplorerProps {
+  adminUid: string;
   adminName: string;
 }
 
@@ -66,10 +70,12 @@ function getParentPath(path: string): string | null {
   return parts.slice(0, -1).join('/');
 }
 
-export function AdminExtensionsExplorer({ adminName }: AdminExtensionsExplorerProps) {
+export function AdminExtensionsExplorer({ adminUid, adminName }: AdminExtensionsExplorerProps) {
   const [extensions, setExtensions] = useState<SystemExtension[]>([]);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
+  const [runningBot, setRunningBot] = useState(false);
+  const [botReportMsg, setBotReportMsg] = useState<string | null>(null);
 
   const [history, setHistory] = useState<string[]>([SYSTEM_EXTENSIONS_BASE_PATH]);
   const [historyIdx, setHistoryIdx] = useState(0);
@@ -319,6 +325,40 @@ export function AdminExtensionsExplorer({ adminName }: AdminExtensionsExplorerPr
     }
   };
 
+  const botExtension = useMemo(
+    () =>
+      extensions.find((e) => e.name.toLowerCase().includes('bot-verificador')) || null,
+    [extensions]
+  );
+
+  const handleInstallBot = async () => {
+    setSeeding(true);
+    try {
+      await ensureBotExtensionInstalled(adminName);
+      await refreshExtensions();
+      setBotReportMsg('Extensão WikiBot instalada em Sistema / Extensões.');
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  const handleRunBotAll = async () => {
+    setRunningBot(true);
+    setBotReportMsg(null);
+    try {
+      const summary = await runBotScanAcrossWiki(adminUid, adminName);
+      setBotReportMsg(
+        `WikiBot executado: ${summary.scanned} artigo(s) verificado(s), ${summary.flagged} com pendências e ${summary.updated} atualizado(s) com predefinição.`
+      );
+    } catch (err) {
+      setBotReportMsg(
+        err instanceof Error ? err.message : 'Erro ao executar verificação por bot.'
+      );
+    } finally {
+      setRunningBot(false);
+    }
+  };
+
   const renderTreeBranch = (path: string) => {
     const label = path.split('/').pop() || path;
     const children = getDirectChildFolders(path);
@@ -512,6 +552,35 @@ export function AdminExtensionsExplorer({ adminName }: AdminExtensionsExplorerPr
                 <span>{seeding ? 'Carregando...' : 'Carregar Extensões Iniciais'}</span>
               </button>
             )}
+
+            {extensions.length > 0 && !botExtension && !loading && (
+              <button
+                type="button"
+                onClick={handleInstallBot}
+                disabled={seeding}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0067C0] bg-[#EFF6FC] border border-[#CFE4F7] hover:bg-[#E1EFFB] rounded cursor-pointer whitespace-nowrap disabled:opacity-60"
+              >
+                <Bot className="w-3.5 h-3.5" />
+                <span>Instalar Bot Verificador</span>
+              </button>
+            )}
+
+            {botExtension && (
+              <button
+                type="button"
+                onClick={handleRunBotAll}
+                disabled={runningBot || !botExtension.enabled}
+                title={
+                  botExtension.enabled
+                    ? 'Verificar todos os artigos da Wiki e inserir predefinições onde houver erros'
+                    : 'Ative a extensão bot-verificador-artigos.app.ts para executar'
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-200 hover:bg-amber-100 rounded cursor-pointer whitespace-nowrap disabled:opacity-50"
+              >
+                <Bot className="w-3.5 h-3.5" />
+                <span>{runningBot ? 'Verificando artigos...' : 'Executar WikiBot nos Artigos'}</span>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded shrink-0">
@@ -538,6 +607,22 @@ export function AdminExtensionsExplorer({ adminName }: AdminExtensionsExplorerPr
           </div>
         </div>
       </div>
+
+      {botReportMsg && (
+        <div className="px-4 py-2 bg-[#EFF6FC] border-b border-[#CFE4F7] text-xs text-slate-800 flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <Bot className="w-3.5 h-3.5 text-[#0067C0] shrink-0" />
+            <span>{botReportMsg}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setBotReportMsg(null)}
+            className="text-[#0067C0] hover:underline cursor-pointer shrink-0"
+          >
+            Fechar
+          </button>
+        </div>
+      )}
 
       {/* Main Split: Tree + Content */}
       <div className="flex-1 min-h-0 flex overflow-hidden">

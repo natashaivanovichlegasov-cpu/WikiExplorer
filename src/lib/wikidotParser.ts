@@ -31,6 +31,12 @@ export type WikiBlockNode =
   | { type: 'list'; ordered: boolean; items: WikiInlineNode[][] }
   | { type: 'code'; language: string; code: string }
   | { type: 'callout'; variant: 'note' | 'warning'; lines: WikiInlineNode[][] }
+  | {
+      type: 'template';
+      attrs: Record<string, string>;
+      items: WikiInlineNode[][];
+      lines: WikiInlineNode[][];
+    }
   | { type: 'table'; rows: { isHeader: boolean; cells: WikiInlineNode[][] }[] }
   | { type: 'hr' }
   | { type: 'toc' };
@@ -135,7 +141,9 @@ export function parseInlines(input: string): WikiInlineNode[] {
         const inner = input.slice(i + 2, close).trim();
         if (
           inner &&
-          !/^(?:toc|code|\/code|note|\/note|warning|\/warning|categoria:|category:)/i.test(inner)
+          !/^(?:toc|code|\/code|note|\/note|warning|\/warning|predefini[cç][aã]o|\/predefini[cç][aã]o|categoria:|category:)/i.test(
+            inner
+          )
         ) {
           flushText();
           const pipeIdx = inner.indexOf('|');
@@ -354,6 +362,39 @@ export function parseWikidot(source: string): ParsedWikiDocument {
       continue;
     }
 
+    // Wikidot [[predefinicao ...]]...[[/predefinicao]] (also [[predefinição ...]])
+    const templateOpenMatch = /^\[\[\s*predefini[cç][aã]o(?:\s+([^\]]+))?\]\]$/i.exec(trimmed);
+    if (templateOpenMatch) {
+      const attrs: Record<string, string> = {};
+      const attrRaw = templateOpenMatch[1] || '';
+      const attrRegex = /([a-zA-Z0-9_-]+)\s*=\s*"([^"]*)"/g;
+      let attrMatch: RegExpExecArray | null;
+      while ((attrMatch = attrRegex.exec(attrRaw)) !== null) {
+        attrs[attrMatch[1].toLowerCase()] = attrMatch[2].trim();
+      }
+
+      const tplLines: WikiInlineNode[][] = [];
+      const tplItems: WikiInlineNode[][] = [];
+      idx += 1;
+      while (
+        idx < lines.length &&
+        !/^\[\[\s*\/\s*predefini[cç][aã]o\s*\]\]$/i.test(lines[idx].trim())
+      ) {
+        const inner = lines[idx].trim();
+        if (inner.length > 0) {
+          if (/^(\*|-)\s+/.test(inner)) {
+            tplItems.push(parseInlines(inner.replace(/^(\*|-)\s+/, '')));
+          } else {
+            tplLines.push(parseInlines(inner));
+          }
+        }
+        idx += 1;
+      }
+      if (idx < lines.length) idx += 1;
+      blocks.push({ type: 'template', attrs, items: tplItems, lines: tplLines });
+      continue;
+    }
+
     // Blockquote > ...
     if (trimmed.startsWith('>')) {
       const quoteLines: WikiInlineNode[][] = [];
@@ -443,7 +484,7 @@ export function parseWikidot(source: string): ParsedWikiDocument {
         curr.startsWith('>') ||
         curr.startsWith('```') ||
         /^-{3,}$/.test(curr) ||
-        /^\[\[(toc|code|note|warning|categoria:|category:)/i.test(curr) ||
+        /^\[\[(toc|code|note|warning|predefini[cç][aã]o|categoria:|category:)/i.test(curr) ||
         /^!\[[^\]\n]*\]\(https?:\/\/[^\s)]+\)$/i.test(curr)
       ) {
         break;
