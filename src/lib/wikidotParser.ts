@@ -37,6 +37,14 @@ export type WikiBlockNode =
       items: WikiInlineNode[][];
       lines: WikiInlineNode[][];
     }
+  | {
+      type: 'infobox';
+      title: string;
+      subtitle?: string;
+      imageUrl?: string;
+      imageCaption?: string;
+      rows: { label: string; value: WikiInlineNode[] }[];
+    }
   | { type: 'table'; rows: { isHeader: boolean; cells: WikiInlineNode[][] }[] }
   | { type: 'hr' }
   | { type: 'toc' };
@@ -141,7 +149,7 @@ export function parseInlines(input: string): WikiInlineNode[] {
         const inner = input.slice(i + 2, close).trim();
         if (
           inner &&
-          !/^(?:toc|code|\/code|note|\/note|warning|\/warning|predefini[cç][aã]o|\/predefini[cç][aã]o|categoria:|category:)/i.test(
+          !/^(?:toc|code|\/code|note|\/note|warning|\/warning|infobox|\/infobox|predefini[cç][aã]o|\/predefini[cç][aã]o|categoria:|category:)/i.test(
             inner
           )
         ) {
@@ -395,6 +403,72 @@ export function parseWikidot(source: string): ParsedWikiDocument {
       continue;
     }
 
+    // Wikidot [[infobox ...]]...[[/infobox]]
+    const infoboxOpenMatch = /^\[\[\s*infobox(?:\s+([^\]]+))?\]\]$/i.exec(trimmed);
+    if (infoboxOpenMatch) {
+      const attrs: Record<string, string> = {};
+      const attrRaw = infoboxOpenMatch[1] || '';
+      const attrRegex = /([a-zA-Z0-9_-]+)\s*=\s*"([^"]*)"/g;
+      let attrMatch: RegExpExecArray | null;
+      while ((attrMatch = attrRegex.exec(attrRaw)) !== null) {
+        attrs[attrMatch[1].toLowerCase()] = attrMatch[2].trim();
+      }
+
+      let title = attrs.titulo || attrs.title || 'Ficha Informativa';
+      let subtitle = attrs.subtitulo || attrs.subtitle || undefined;
+      let imageUrl = attrs.imagem || attrs.image ? sanitizeExternalUrl(attrs.imagem || attrs.image) || undefined : undefined;
+      let imageCaption = attrs.legenda || attrs.caption || undefined;
+      const rows: { label: string; value: WikiInlineNode[] }[] = [];
+
+      idx += 1;
+      while (idx < lines.length && !/^\[\[\s*\/\s*infobox\s*\]\]$/i.test(lines[idx].trim())) {
+        const rawInner = lines[idx].trim();
+        if (rawInner.length > 0) {
+          const inner = rawInner.replace(/^\*\s+/, '');
+          const pipeIdx = inner.indexOf('|');
+          let rawLabel = '';
+          let rawVal = '';
+          if (pipeIdx !== -1) {
+            rawLabel = inner.slice(0, pipeIdx).trim();
+            rawVal = inner.slice(pipeIdx + 1).trim();
+          } else {
+            const colonIdx = inner.indexOf(':');
+            if (colonIdx > 0 && !/^https?$/i.test(inner.slice(0, colonIdx).trim())) {
+              rawLabel = inner.slice(0, colonIdx).trim();
+              rawVal = inner.slice(colonIdx + 1).trim();
+            }
+          }
+
+          if (rawLabel) {
+            const lowerLabel = rawLabel.toLowerCase();
+            if (lowerLabel === 'titulo' || lowerLabel === 'título') {
+              if (rawVal) title = rawVal;
+            } else if (lowerLabel === 'subtitulo' || lowerLabel === 'subtítulo') {
+              if (rawVal) subtitle = rawVal;
+            } else if (lowerLabel === 'imagem' || lowerLabel === 'image') {
+              const safe = sanitizeExternalUrl(rawVal);
+              if (safe) imageUrl = safe;
+            } else if (lowerLabel === 'legenda' || lowerLabel === 'caption') {
+              if (rawVal) imageCaption = rawVal;
+            } else {
+              rows.push({ label: rawLabel, value: parseInlines(rawVal || '—') });
+            }
+          }
+        }
+        idx += 1;
+      }
+      if (idx < lines.length) idx += 1;
+      blocks.push({
+        type: 'infobox',
+        title,
+        subtitle,
+        imageUrl,
+        imageCaption,
+        rows,
+      });
+      continue;
+    }
+
     // Blockquote > ...
     if (trimmed.startsWith('>')) {
       const quoteLines: WikiInlineNode[][] = [];
@@ -484,7 +558,7 @@ export function parseWikidot(source: string): ParsedWikiDocument {
         curr.startsWith('>') ||
         curr.startsWith('```') ||
         /^-{3,}$/.test(curr) ||
-        /^\[\[(toc|code|note|warning|predefini[cç][aã]o|categoria:|category:)/i.test(curr) ||
+        /^\[\[(toc|code|note|warning|infobox|predefini[cç][aã]o|categoria:|category:)/i.test(curr) ||
         /^!\[[^\]\n]*\]\(https?:\/\/[^\s)]+\)$/i.test(curr)
       ) {
         break;

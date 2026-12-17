@@ -18,6 +18,7 @@ export interface BotRuleConfig {
   checkInsecureLinks: boolean;
   checkCategories: boolean;
   checkHeadings: boolean;
+  checkInfobox: boolean;
   checkUnclosedSyntax: boolean;
   checkQualityAndPlaceholders: boolean;
 }
@@ -29,6 +30,7 @@ export const DEFAULT_BOT_CONFIG: BotRuleConfig = {
   checkInsecureLinks: true,
   checkCategories: true,
   checkHeadings: true,
+  checkInfobox: true,
   checkUnclosedSyntax: true,
   checkQualityAndPlaceholders: true,
 };
@@ -96,6 +98,10 @@ export function verifyArticleWithBot(
     });
   }
 
+  const isDisambiguationOrArchive = /\[\[\s*predefini[cç][aã]o\b[^\]]*\btipo\s*=\s*"(?:desambiguacao|arquivo)"/i.test(
+    cleanContent
+  );
+
   // 2. Conteúdo vazio ou esboço
   if (wordCount === 0) {
     issues.push({
@@ -105,7 +111,7 @@ export function verifyArticleWithBot(
       title: 'Artigo sem conteúdo',
       detail: 'O corpo do artigo está vazio. Adicione uma introdução e informações sobre o tema.',
     });
-  } else if (wordCount < cfg.minWords) {
+  } else if (wordCount < cfg.minWords && !isDisambiguationOrArchive) {
     issues.push({
       id: 'artigo-esboco',
       code: 'ESBOCO',
@@ -120,7 +126,12 @@ export function verifyArticleWithBot(
   const hasReferenceSection = /^\s*(?:\+{1,3}|#{1,3})\s*(?:refer[eê]ncias|fontes|bibliografia|links\s+externos)\b/im.test(
     cleanContent
   );
-  if (wordCount >= cfg.minWordsForSources && !hasExternalHttps && !hasReferenceSection) {
+  if (
+    !isDisambiguationOrArchive &&
+    wordCount >= cfg.minWordsForSources &&
+    !hasExternalHttps &&
+    !hasReferenceSection
+  ) {
     issues.push({
       id: 'sem-fontes',
       code: 'SEM_FONTES',
@@ -255,6 +266,21 @@ export function verifyArticleWithBot(
         severity: 'info',
         title: 'Texto longo sem subtítulos',
         detail: 'Divida o conteúdo em seções usando + ou ++ para melhorar a leitura.',
+      });
+    }
+  }
+
+  // 8b. Sugestão de Infobox ausente em artigos descritivos
+  if (cfg.checkInfobox && !isDisambiguationOrArchive && wordCount >= 60) {
+    const hasInfobox = /\[\[\s*infobox\b/i.test(cleanContent) || /\|\|~/.test(cleanContent);
+    if (!hasInfobox) {
+      issues.push({
+        id: 'sem-infobox',
+        code: 'INFOBOX_AUSENTE',
+        severity: 'info',
+        title: 'Infobox ausente',
+        detail:
+          'Considere inserir um bloco [[infobox]] no topo para resumir os dados principais do artigo.',
       });
     }
   }

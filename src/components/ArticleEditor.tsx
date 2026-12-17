@@ -24,7 +24,10 @@ import {
   verifyArticleWithBot,
   type BotVerificationResult,
 } from '../lib/articleBot';
-import { WIKI_TEMPLATE_PRESETS } from '../lib/wikiTemplates';
+import {
+  WIKI_TEMPLATE_PRESETS,
+  type TemplateScope,
+} from '../lib/wikiTemplates';
 import {
   MAX_CONTENT_LEN,
   MAX_SLUG_LEN,
@@ -79,6 +82,7 @@ export function ArticleEditor({
   const [summary, setSummary] = useState('');
   const [previewMode, setPreviewMode] = useState<'edit' | 'split' | 'preview'>('split');
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [templateFilter, setTemplateFilter] = useState<'all' | TemplateScope>('all');
   const [autoBotCheck, setAutoBotCheck] = useState(true);
   const [botDraftReport, setBotDraftReport] = useState<BotVerificationResult | null>(null);
   const [saving, setSaving] = useState(false);
@@ -444,24 +448,62 @@ export function ArticleEditor({
                 className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
               >
                 <LayoutTemplate className="w-3.5 h-3.5 text-[#0067C0]" />
-                <span>Predefinições</span>
+                <span>Predefinições &amp; Infobox</span>
               </button>
               {templatesOpen && (
-                <div className="absolute right-0 mt-1 w-72 bg-white border border-slate-200 rounded shadow-lg z-30 p-1.5 space-y-0.5">
-                  {WIKI_TEMPLATE_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        insertSnippet(preset.snippet);
-                        setTemplatesOpen(false);
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded hover:bg-slate-100 cursor-pointer"
-                    >
-                      <div className="text-xs font-medium text-slate-900">{preset.label}</div>
-                      <div className="text-[11px] text-slate-500">{preset.description}</div>
-                    </button>
-                  ))}
+                <div className="absolute right-0 mt-1 w-80 bg-white border border-slate-200 rounded shadow-lg z-30 overflow-hidden">
+                  <div className="p-1.5 border-b border-slate-200 bg-[#F8FAFC] flex items-center gap-1 text-[11px]">
+                    {(
+                      [
+                        { id: 'all', label: 'Todas' },
+                        { id: 'infobox', label: 'Infobox' },
+                        { id: 'editorial', label: 'Editoriais' },
+                        { id: 'admin', label: 'Admin' },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setTemplateFilter(tab.id)}
+                        className={`px-2 py-1 rounded font-medium cursor-pointer ${
+                          templateFilter === tab.id
+                            ? 'bg-white text-[#0067C0] border border-slate-200'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
+                    {WIKI_TEMPLATE_PRESETS.filter(
+                      (p) => templateFilter === 'all' || p.scope === templateFilter
+                    ).map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          insertSnippet(preset.snippet);
+                          setTemplatesOpen(false);
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded hover:bg-[#E5F1FB]/60 cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-slate-900">{preset.label}</span>
+                          <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400 shrink-0">
+                            {preset.scope === 'admin'
+                              ? 'Admin'
+                              : preset.scope === 'infobox'
+                              ? 'Infobox'
+                              : preset.scope === 'editorial'
+                              ? 'Editorial'
+                              : 'Formato'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500">{preset.description}</div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

@@ -1,13 +1,21 @@
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
+  Archive,
+  BookOpen,
   Bot,
   Check,
   Copy,
   ExternalLink,
+  GitMerge,
   ImageOff,
   Info,
+  Lock,
+  Quote,
+  ShieldAlert,
+  ShieldCheck,
   Tag,
+  Trash2,
 } from 'lucide-react';
 import {
   parseWikidot,
@@ -332,42 +340,104 @@ export const WikidotRenderer = memo(function WikidotRenderer({
         );
       }
       case 'template': {
-        const isError = block.attrs.tipo === 'erro';
+        const tipo = (block.attrs.tipo || '').toLowerCase();
+        const isAdminTemplate =
+          block.attrs.admin === 'true' ||
+          ['protegido', 'eliminacao', 'bloqueio', 'oficial', 'arquivo', 'fusao'].includes(tipo);
         const isBot = Boolean(block.attrs.bot);
         const dateLabel = block.attrs.data;
+
+        const labelMap: Record<string, string> = {
+          protegido: 'Página Protegida',
+          eliminacao: 'Proposta de Eliminação',
+          bloqueio: 'Aviso de Moderação',
+          oficial: 'Diretriz Oficial',
+          arquivo: 'Documento Arquivado',
+          fusao: 'Fusão Sugerida',
+          esboco: 'Esboço',
+          fontes: 'Carece de Fontes',
+          atualizar: 'Desatualizado',
+          'em-obras': 'Em Construção',
+          desambiguacao: 'Desambiguação',
+          parcialidade: 'Revisão Editorial',
+          spoiler: 'Aviso de Spoiler',
+          'artigo-principal': 'Artigo Principal',
+          citacao: 'Citação',
+          revisao: 'Revisão',
+          erro: 'Correção Necessária',
+        };
+
+        const friendlyType = labelMap[tipo] || block.attrs.tipo || 'Geral';
+
+        const variantTone: 'red' | 'amber' | 'slate' | 'blue' =
+          tipo === 'erro' || tipo === 'eliminacao' || tipo === 'bloqueio'
+            ? 'red'
+            : tipo === 'arquivo'
+            ? 'slate'
+            : isBot ||
+              ['revisao', 'esboco', 'fontes', 'atualizar', 'em-obras', 'parcialidade', 'spoiler'].includes(
+                tipo
+              )
+            ? 'amber'
+            : 'blue';
+
+        const boxClass =
+          variantTone === 'red'
+            ? 'border-red-200 bg-red-50/60 text-red-950'
+            : variantTone === 'amber'
+            ? 'border-amber-200 bg-amber-50/70 text-amber-950'
+            : variantTone === 'slate'
+            ? 'border-slate-300 bg-slate-100/80 text-slate-800'
+            : 'border-[#CFE4F7] bg-[#EFF6FC]/75 text-slate-800';
+
+        const headerClass =
+          variantTone === 'red'
+            ? 'border-red-200/80 bg-red-100/60 text-red-900'
+            : variantTone === 'amber'
+            ? 'border-amber-200/80 bg-amber-100/60 text-amber-900'
+            : variantTone === 'slate'
+            ? 'border-slate-300/80 bg-slate-200/70 text-slate-800'
+            : 'border-[#CFE4F7] bg-[#E5F1FB]/85 text-[#004E98]';
+
+        const TemplateIcon = isBot
+          ? Bot
+          : tipo === 'protegido'
+          ? Lock
+          : tipo === 'eliminacao'
+          ? Trash2
+          : tipo === 'bloqueio'
+          ? ShieldAlert
+          : tipo === 'oficial'
+          ? ShieldCheck
+          : tipo === 'arquivo'
+          ? Archive
+          : tipo === 'fusao'
+          ? GitMerge
+          : tipo === 'citacao'
+          ? Quote
+          : tipo === 'desambiguacao' || tipo === 'artigo-principal'
+          ? BookOpen
+          : variantTone === 'red' || variantTone === 'amber'
+          ? AlertTriangle
+          : Info;
+
         return (
           <aside
             key={key}
-            aria-label="Predefinição de revisão do artigo"
-            className={`my-4 rounded border overflow-hidden text-sm ${
-              isError
-                ? 'border-red-200 bg-red-50/60 text-red-950'
-                : isBot || block.attrs.tipo === 'revisao'
-                ? 'border-amber-200 bg-amber-50/70 text-amber-950'
-                : 'border-[#CFE4F7] bg-[#EFF6FC]/70 text-slate-800'
-            }`}
+            aria-label={`Predefinição ${friendlyType}`}
+            className={`my-4 rounded border overflow-hidden text-sm ${boxClass}`}
           >
             <div
-              className={`px-3.5 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs font-semibold ${
-                isError
-                  ? 'border-red-200/80 bg-red-100/60 text-red-900'
-                  : isBot || block.attrs.tipo === 'revisao'
-                  ? 'border-amber-200/80 bg-amber-100/60 text-amber-900'
-                  : 'border-[#CFE4F7] bg-[#E5F1FB]/80 text-[#004E98]'
-              }`}
+              className={`px-3.5 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs font-semibold ${headerClass}`}
             >
               <div className="flex items-center gap-1.5">
-                {isBot ? (
-                  <Bot className="w-3.5 h-3.5 shrink-0" />
-                ) : isError ? (
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                ) : (
-                  <Info className="w-3.5 h-3.5 shrink-0" />
-                )}
+                <TemplateIcon className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {isBot
                     ? `Predefinição · Verificação por Bot (${block.attrs.bot})`
-                    : `Predefinição${block.attrs.tipo ? ` · ${block.attrs.tipo}` : ''}`}
+                    : isAdminTemplate
+                    ? `Predefinição Administrativa · ${friendlyType}`
+                    : `Predefinição · ${friendlyType}`}
                 </span>
               </div>
               {dateLabel && (
@@ -391,6 +461,51 @@ export const WikidotRenderer = memo(function WikidotRenderer({
           </aside>
         );
       }
+      case 'infobox':
+        return (
+          <aside
+            key={key}
+            aria-label={`Infobox: ${block.title}`}
+            className="w-full md:w-72 md:float-right md:ml-6 md:mb-4 my-4 border border-slate-200 rounded bg-[#F8FAFC] overflow-hidden text-xs"
+          >
+            <div className="bg-[#E5F1FB] border-b border-[#CFE4F7] px-3.5 py-2.5 text-center">
+              <div className="font-display text-sm font-bold text-[#003E78]">{block.title}</div>
+              {block.subtitle && (
+                <div className="text-[11px] text-[#005A9E] mt-0.5">{block.subtitle}</div>
+              )}
+            </div>
+            {block.imageUrl && (
+              <div className="p-3 border-b border-slate-200 bg-white text-center">
+                <img
+                  src={block.imageUrl}
+                  alt={block.imageCaption || block.title}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="max-h-44 mx-auto rounded object-contain"
+                />
+                {block.imageCaption && (
+                  <p className="mt-1.5 text-[11px] text-slate-500">{block.imageCaption}</p>
+                )}
+              </div>
+            )}
+            {block.rows.length > 0 && (
+              <table className="w-full border-collapse text-left">
+                <tbody className="divide-y divide-slate-200/80">
+                  {block.rows.map((row, rIdx) => (
+                    <tr key={`${key}-ib-${rIdx}`} className="align-top">
+                      <th className="py-2 pl-3 pr-2 font-semibold text-slate-700 bg-[#F3F5F8]/80 w-[38%]">
+                        {row.label}
+                      </th>
+                      <td className="py-2 px-3 text-slate-800 bg-white">
+                        {renderInlines(row.value, `${key}-ibv-${rIdx}`)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </aside>
+        );
       case 'table':
         return (
           <div key={key} className="my-5 overflow-x-auto border border-slate-200 rounded">
@@ -436,7 +551,7 @@ export const WikidotRenderer = memo(function WikidotRenderer({
   }
 
   return (
-    <div className="max-w-[70ch]">
+    <div className="max-w-[74ch] flow-root">
       {blocks.map((blk, i) => renderBlock(blk, i))}
       {categories.length > 0 && (
         <div className="mt-6 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs text-slate-600">
