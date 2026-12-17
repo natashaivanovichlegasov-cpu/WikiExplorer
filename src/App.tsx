@@ -11,6 +11,7 @@ import {
   MoveTargetDialog,
 } from './components/FolderDialogs';
 import { FolderView } from './components/FolderView';
+import type { LegalTab } from './components/LegalModal';
 import { LoginScreen } from './components/LoginScreen';
 import { auth } from './lib/firebase';
 import {
@@ -56,6 +57,9 @@ const ArticleEditor = lazy(() =>
 const LegalModal = lazy(() =>
   import('./components/LegalModal').then((m) => ({ default: m.LegalModal }))
 );
+const LgpdConsentModal = lazy(() =>
+  import('./components/LgpdConsentModal').then((m) => ({ default: m.LgpdConsentModal }))
+);
 const RevisionHistoryModal = lazy(() =>
   import('./components/RevisionHistoryModal').then((m) => ({ default: m.RevisionHistoryModal }))
 );
@@ -95,7 +99,7 @@ function WikiWorkspace() {
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('wiki');
   const [targetUserPageUid, setTargetUserPageUid] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [legalOpen, setLegalOpen] = useState(false);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
 
   const [folders, setFolders] = useState<WikiFolder[]>([]);
   const [articles, setArticles] = useState<WikiArticle[]>([]);
@@ -408,12 +412,14 @@ function WikiWorkspace() {
     );
   }
 
-  const authorName = user.displayName || user.email?.split('@')[0] || 'Usuário';
+  const authorName =
+    userProfile?.displayName || user.displayName || user.email?.split('@')[0] || 'Usuário';
   const isCompletelyEmpty = dataLoaded && folders.length === 0 && articles.length === 0;
   const isAdminOnlySection =
     activeSection === 'admin-db' ||
     activeSection === 'admin-extensions' ||
-    activeSection === 'admin-users';
+    activeSection === 'admin-users' ||
+    activeSection === 'admin-sockpuppets';
   const effectiveSection: WorkspaceSection =
     isAdminOnlySection && !isAdmin ? 'wiki' : activeSection;
 
@@ -508,6 +514,17 @@ function WikiWorkspace() {
             >
               Usuários
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveSection('admin-sockpuppets')}
+              className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                effectiveSection === 'admin-sockpuppets'
+                  ? 'text-[#0067C0] underline underline-offset-4'
+                  : 'hover:text-slate-900 hover:underline underline-offset-4'
+              }`}
+            >
+              Fantoches
+            </button>
           </nav>
         )}
 
@@ -518,9 +535,9 @@ function WikiWorkspace() {
             title="Abrir minha página pessoal"
             className="flex items-center gap-2 min-w-0 cursor-pointer hover:opacity-80 transition-opacity"
           >
-            {user.photoURL ? (
+            {(profileReady ? userProfile?.photoURL : user.photoURL) ? (
               <img
-                src={user.photoURL}
+                src={(profileReady ? userProfile?.photoURL : user.photoURL) || ''}
                 alt={authorName}
                 referrerPolicy="no-referrer"
                 className="w-6 h-6 rounded-full border border-slate-200 object-cover shrink-0"
@@ -641,9 +658,13 @@ function WikiWorkspace() {
             <Suspense fallback={<LazyPaneFallback />}>
               <AdminExtensionsExplorer adminUid={user.uid} adminName={authorName} />
             </Suspense>
-          ) : effectiveSection === 'admin-users' && isAdmin ? (
+          ) : (effectiveSection === 'admin-users' || effectiveSection === 'admin-sockpuppets') &&
+            isAdmin ? (
             <Suspense fallback={<LazyPaneFallback />}>
-              <AdminUsersView currentAdminUid={user.uid} />
+              <AdminUsersView
+                currentAdminUid={user.uid}
+                initialTab={effectiveSection === 'admin-sockpuppets' ? 'sockpuppets' : 'users'}
+              />
             </Suspense>
           ) : effectiveSection === 'recent-changes' || effectiveSection === 'categories' ? (
             <Suspense fallback={<LazyPaneFallback />}>
@@ -683,6 +704,8 @@ function WikiWorkspace() {
                 }}
                 onOpenDirectory={() => setActiveSection('user-directory')}
                 onOpenWikiArticle={openArticle}
+                onProfileUpdated={(updated) => setUserProfile(updated)}
+                onOpenLegal={(tab) => setLegalTab(tab)}
               />
             </Suspense>
           ) : (
@@ -872,10 +895,18 @@ function WikiWorkspace() {
           {' · '}
           <button
             type="button"
-            onClick={() => setLegalOpen(true)}
+            onClick={() => setLegalTab('privacy')}
             className="text-[#0067C0] hover:underline font-medium cursor-pointer"
           >
             Privacidade &amp; LGPD
+          </button>
+          {' · '}
+          <button
+            type="button"
+            onClick={() => setLegalTab('dpo')}
+            className="text-[#0067C0] hover:underline font-medium cursor-pointer"
+          >
+            Encarregado (DPO)
           </button>
         </p>
       </footer>
@@ -986,9 +1017,23 @@ function WikiWorkspace() {
         </Suspense>
       )}
 
-      {legalOpen && (
+      {profileReady &&
+        userProfile &&
+        userProfile.lgpdConsentAccepted !== true && (
+          <Suspense fallback={null}>
+            <LgpdConsentModal
+              user={user}
+              profile={userProfile}
+              onConsentAccepted={(updated) => setUserProfile(updated)}
+              onOpenLegal={(tab) => setLegalTab(tab)}
+              onSignOut={handleSignOut}
+            />
+          </Suspense>
+        )}
+
+      {legalTab && (
         <Suspense fallback={null}>
-          <LegalModal onClose={() => setLegalOpen(false)} />
+          <LegalModal initialTab={legalTab} onClose={() => setLegalTab(null)} />
         </Suspense>
       )}
     </div>

@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDocs,
   limit,
@@ -23,12 +24,15 @@ import {
   MAX_EXT_FOLDER_LEN,
   MAX_EXT_NAME_LEN,
   MAX_EXT_VERSION_LEN,
+  MAX_VERIFICATION_NOTE_LEN,
   SYSTEM_EXTENSIONS_BASE_PATH,
+  type AccountVerificationStatus,
   type AdminRecord,
   type ExtensionLanguage,
   type SystemExtension,
   type UserProfile,
   type UserStatus,
+  type UserWikiPage,
   type WikiArticle,
 } from '../types/wiki';
 
@@ -235,6 +239,82 @@ export async function deleteUserProfileDoc(uid: string): Promise<void> {
     await deleteDoc(doc(db, 'users', uid));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `users/${uid}`);
+  }
+}
+
+export async function loadSockpuppetAuditData(): Promise<{
+  users: UserProfile[];
+  admins: AdminRecord[];
+  articles: WikiArticle[];
+  userPages: UserWikiPage[];
+}> {
+  try {
+    const [usersSnap, adminsSnap, articlesSnap, pagesSnap] = await Promise.all([
+      getDocs(query(collection(db, 'users'), limit(200))),
+      getDocs(query(collection(db, 'admins'), limit(100))),
+      getDocs(query(collection(db, 'articles'), limit(300))),
+      getDocs(query(collection(db, 'userPages'), limit(200))),
+    ]);
+
+    const users = usersSnap.docs.map((d) => {
+      const data = d.data() as UserProfile;
+      return { ...data, status: data.status || 'active' };
+    });
+    users.sort((a, b) => a.displayName.localeCompare(b.displayName, 'pt-BR'));
+
+    return {
+      users,
+      admins: adminsSnap.docs.map((d) => d.data() as AdminRecord),
+      articles: articlesSnap.docs.map((d) => d.data() as WikiArticle),
+      userPages: pagesSnap.docs.map((d) => d.data() as UserWikiPage),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'users');
+  }
+}
+
+export async function updateUserVerification(input: {
+  targetUid: string;
+  adminUid: string;
+  verificationStatus: AccountVerificationStatus;
+  sockpuppetMasterUid?: string;
+  verificationNote?: string;
+  suspendAccount?: boolean;
+}): Promise<void> {
+  const cleanTarget = input.targetUid.trim();
+  const cleanAdmin = input.adminUid.trim();
+  if (!ID_REGEX.test(cleanTarget) || !ID_REGEX.test(cleanAdmin)) {
+    throw new Error('Identificador de usuário inválido.');
+  }
+
+  const cleanMaster = input.sockpuppetMasterUid?.trim() || '';
+  if (cleanMaster && (!ID_REGEX.test(cleanMaster) || cleanMaster === cleanTarget)) {
+    throw new Error('A conta principal vinculada é inválida.');
+  }
+
+  const cleanNote = (input.verificationNote || '').trim().slice(0, MAX_VERIFICATION_NOTE_LEN);
+
+  const payload: Record<string, unknown> = {
+    verificationStatus: input.verificationStatus,
+    verifiedBy: cleanAdmin,
+    verifiedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    sockpuppetMasterUid:
+      cleanMaster &&
+      (input.verificationStatus === 'suspect' || input.verificationStatus === 'sockpuppet')
+        ? cleanMaster
+        : deleteField(),
+    verificationNote: cleanNote ? cleanNote : deleteField(),
+  };
+
+  if (typeof input.suspendAccount === 'boolean') {
+    payload.status = input.suspendAccount ? 'suspended' : 'active';
+  }
+
+  try {
+    await updateDoc(doc(db, 'users', cleanTarget), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${cleanTarget}`);
   }
 }
 

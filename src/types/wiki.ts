@@ -2,6 +2,8 @@ import type { Timestamp } from 'firebase/firestore';
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'natashaivanovichlegasov@gmail.com';
 export const SYSTEM_EXTENSIONS_BASE_PATH = 'Sistema/Extensões/Extensões';
+export const LGPD_POLICY_VERSION = '2026-01';
+export const LGPD_DPO_NAME = 'Natasha Ivanovich Legasov';
 
 export const ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 export const REF_ID_REGEX = /^(root|[a-zA-Z0-9_-]+)$/;
@@ -23,8 +25,10 @@ export const MAX_EXT_FOLDER_LEN = 200;
 export const MAX_EXT_DESC_LEN = 500;
 export const MAX_EXT_VERSION_LEN = 32;
 export const MAX_MESSAGE_LEN = 4000;
+export const MAX_VERIFICATION_NOTE_LEN = 300;
 
 export type UserStatus = 'active' | 'suspended';
+export type AccountVerificationStatus = 'unverified' | 'verified' | 'suspect' | 'sockpuppet';
 export type UserPageType = 'personal' | 'talk';
 
 export interface UserProfile {
@@ -33,6 +37,15 @@ export interface UserProfile {
   email: string;
   photoURL?: string;
   status: UserStatus;
+  verificationStatus?: AccountVerificationStatus;
+  sockpuppetMasterUid?: string;
+  verificationNote?: string;
+  verifiedBy?: string;
+  verifiedAt?: Timestamp;
+  lgpdConsentAccepted?: boolean;
+  lgpdConsentVersion?: string;
+  lgpdConsentAt?: Timestamp;
+  lgpdConsentRevokedAt?: Timestamp;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -136,7 +149,8 @@ export type WorkspaceSection =
   | 'user-directory'
   | 'admin-db'
   | 'admin-extensions'
-  | 'admin-users';
+  | 'admin-users'
+  | 'admin-sockpuppets';
 
 export function slugify(input: string): string {
   const cleaned = input

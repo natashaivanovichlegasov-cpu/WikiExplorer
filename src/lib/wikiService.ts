@@ -7,6 +7,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -24,6 +25,7 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   generateSafeId,
   ID_REGEX,
+  LGPD_POLICY_VERSION,
   MAX_CONTENT_LEN,
   MAX_DISPLAY_NAME_LEN,
   MAX_EMAIL_LEN,
@@ -130,6 +132,15 @@ export async function syncUserProfile(
     throw new Error('Conta Google sem e-mail válido.');
   }
 
+  let pendingConsent = false;
+  try {
+    pendingConsent =
+      typeof window !== 'undefined' &&
+      window.localStorage.getItem('wikiexplorer_pending_lgpd_consent') === LGPD_POLICY_VERSION;
+  } catch {
+    pendingConsent = false;
+  }
+
   const userRef = doc(db, 'users', uid);
   const path = `users/${uid}`;
   let profile: UserProfile;
@@ -146,33 +157,77 @@ export async function syncUserProfile(
         updatedAt: serverTimestamp(),
       };
       if (photoURL) payload.photoURL = photoURL;
+      if (pendingConsent) {
+        payload.lgpdConsentAccepted = true;
+        payload.lgpdConsentVersion = LGPD_POLICY_VERSION;
+        payload.lgpdConsentAt = serverTimestamp();
+      }
       await setDoc(userRef, payload);
-      profile = { uid, displayName, email, photoURL, status: 'active' };
+      const freshSnap = await getDoc(userRef);
+      profile = freshSnap.exists()
+        ? (freshSnap.data() as UserProfile)
+        : {
+            uid,
+            displayName,
+            email,
+            photoURL,
+            status: 'active',
+            lgpdConsentAccepted: pendingConsent || undefined,
+            lgpdConsentVersion: pendingConsent ? LGPD_POLICY_VERSION : undefined,
+          };
     } else {
       const existingData = snap.data() as Partial<UserProfile>;
       const updatePayload: Record<string, unknown> = {
-        displayName,
         email,
         updatedAt: serverTimestamp(),
       };
+      if (!existingData.displayName) {
+        updatePayload.displayName = displayName;
+      }
       if (!existingData.status) {
         updatePayload.status = 'active';
       }
-      if (photoURL) updatePayload.photoURL = photoURL;
+      if (photoURL && existingData.photoURL) {
+        updatePayload.photoURL = photoURL;
+      }
+      if (pendingConsent && !existingData.lgpdConsentAccepted) {
+        updatePayload.lgpdConsentAccepted = true;
+        updatePayload.lgpdConsentVersion = LGPD_POLICY_VERSION;
+        updatePayload.lgpdConsentAt = serverTimestamp();
+      }
       await updateDoc(userRef, updatePayload);
-      profile = {
-        uid,
-        displayName,
-        email,
-        photoURL: photoURL || existingData.photoURL,
-        status: existingData.status || 'active',
-      };
+      const freshSnap = await getDoc(userRef);
+      profile = freshSnap.exists()
+        ? (freshSnap.data() as UserProfile)
+        : {
+            uid,
+            displayName: existingData.displayName || displayName,
+            email,
+            photoURL: existingData.photoURL,
+            status: existingData.status || 'active',
+            lgpdConsentAccepted:
+              pendingConsent || existingData.lgpdConsentAccepted || false,
+            lgpdConsentVersion: pendingConsent
+              ? LGPD_POLICY_VERSION
+              : existingData.lgpdConsentVersion,
+            lgpdConsentAt: existingData.lgpdConsentAt,
+            lgpdConsentRevokedAt: existingData.lgpdConsentRevokedAt,
+            createdAt: existingData.createdAt,
+            updatedAt: existingData.updatedAt,
+          };
+    }
+    if (pendingConsent) {
+      try {
+        window.localStorage.removeItem('wikiexplorer_pending_lgpd_consent');
+      } catch {
+        // ignore storage errors
+      }
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 
-  await ensureDefaultUserPages(uid, displayName);
+  await ensureDefaultUserPages(uid, profile.displayName || displayName);
 
   let isAdmin =
     Boolean(user.emailVerified) &&
@@ -688,13 +743,146 @@ export async function toggleArticleLock(articleId: string, isLocked: boolean): P
   }
 }
 
+export async function updateLgpdConsent(
+  uid: string,
+  accepted: boolean
+): Promise<UserProfile | null> {
+  const cleanUid = validateId(uid, 'UID do usuário');
+  const userRef = doc(db, 'users', cleanUid);
+  const payload: Record<string, unknown> = {
+    lgpdConsentAccepted: accepted,
+    lgpdConsentVersion: LGPD_POLICY_VERSION,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (accepted) {
+    payload.lgpdConsentAt = serverTimestamp();
+    payload.lgpdConsentRevokedAt = deleteField();
+  } else {
+    payload.lgpdConsentRevokedAt = serverTimestamp();
+  }
+
+  try {
+    await updateDoc(userRef, payload);
+    const snap = await getDoc(userRef);
+    return snap.exists() ? (snap.data() as UserProfile) : null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${cleanUid}`);
+  }
+}
+
+export async function rectifyUserProfile(
+  uid: string,
+  input: { displayName: string; removePhoto?: boolean }
+): Promise<UserProfile | null> {
+  const cleanUid = validateId(uid, 'UID do usuário');
+  const cleanName = input.displayName.trim().slice(0, MAX_DISPLAY_NAME_LEN);
+  if (!cleanName) {
+    throw new Error('O nome de exibição não pode ficar vazio.');
+  }
+
+  const userRef = doc(db, 'users', cleanUid);
+  const payload: Record<string, unknown> = {
+    displayName: cleanName,
+    updatedAt: serverTimestamp(),
+  };
+  if (input.removePhoto) {
+    payload.photoURL = deleteField();
+  }
+
+  try {
+    await updateDoc(userRef, payload);
+
+    for (const pageType of ['personal', 'talk'] as const) {
+      const pageRef = doc(db, 'userPages', `${cleanUid}_${pageType}`);
+      const pageSnap = await getDoc(pageRef);
+      if (pageSnap.exists()) {
+        const existingPage = pageSnap.data() as UserWikiPage;
+        await updateDoc(pageRef, {
+          ownerName: cleanName,
+          revision: existingPage.revision + 1,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    const updatedSnap = await getDoc(userRef);
+    return updatedSnap.exists() ? (updatedSnap.data() as UserProfile) : null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${cleanUid}`);
+  }
+}
+
 export async function deletePersonalAccountData(user: User): Promise<void> {
   const cleanUid = validateId(user.uid, 'UID do usuário');
-  const path = `users/${cleanUid}`;
+  const refsToDelete: ReturnType<typeof doc>[] = [];
+
   try {
+    // 1. Apagar artigos desbloqueados e respectivas revisões do titular
+    const articlesSnap = await getDocs(
+      query(collection(db, 'articles'), where('ownerId', '==', cleanUid), limit(300))
+    );
+    for (const artDoc of articlesSnap.docs) {
+      const art = artDoc.data() as WikiArticle;
+      if (art.isLocked) continue;
+      const revSnap = await getDocs(
+        query(
+          collection(db, 'articles', artDoc.id, 'revisions'),
+          where('ownerId', '==', cleanUid),
+          limit(100)
+        )
+      );
+      for (const r of revSnap.docs) {
+        refsToDelete.push(r.ref);
+      }
+      refsToDelete.push(artDoc.ref);
+    }
+
+    // 2. Apagar pastas criadas pelo titular
+    const foldersSnap = await getDocs(
+      query(collection(db, 'folders'), where('ownerId', '==', cleanUid), limit(200))
+    );
+    for (const fDoc of foldersSnap.docs) {
+      refsToDelete.push(fDoc.ref);
+    }
+
+    // 3. Apagar mensagens das páginas pessoais/discussão e depois as próprias páginas
+    const pageDeleteRefs: ReturnType<typeof doc>[] = [];
+    for (const pageType of ['personal', 'talk'] as const) {
+      const pageId = `${cleanUid}_${pageType}`;
+      const pageRef = doc(db, 'userPages', pageId);
+      const pageSnap = await getDoc(pageRef);
+      if (pageSnap.exists()) {
+        const msgSnap = await getDocs(
+          query(collection(db, 'userPages', pageId, 'messages'), limit(200))
+        );
+        for (const mDoc of msgSnap.docs) {
+          refsToDelete.push(mDoc.ref);
+        }
+        pageDeleteRefs.push(pageRef);
+      }
+    }
+
+    for (let i = 0; i < refsToDelete.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const ref of refsToDelete.slice(i, i + 400)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+
+    if (pageDeleteRefs.length > 0) {
+      const pageBatch = writeBatch(db);
+      for (const ref of pageDeleteRefs) {
+        pageBatch.delete(ref);
+      }
+      await pageBatch.commit();
+    }
+
+    // 4. Apagar o registro de perfil privado do titular
     await deleteDoc(doc(db, 'users', cleanUid));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    handleFirestoreError(error, OperationType.DELETE, `users/${cleanUid}`);
   }
 
   try {

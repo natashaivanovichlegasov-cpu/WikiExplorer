@@ -14,6 +14,7 @@ import {
   HardDrive,
   MessageSquare,
   Pencil,
+  ScanSearch,
   Shield,
   Shuffle,
   Star,
@@ -212,7 +213,8 @@ export function ExplorerSidebar({
   const isAdminSectionActive =
     activeSection === 'admin-db' ||
     activeSection === 'admin-extensions' ||
-    activeSection === 'admin-users';
+    activeSection === 'admin-users' ||
+    activeSection === 'admin-sockpuppets';
 
   return (
     <aside
@@ -464,7 +466,7 @@ export function ExplorerSidebar({
               <Shield className="w-4 h-4 text-[#0067C0] shrink-0" />
               <span className="truncate">Administração</span>
               <span className="ml-auto text-[11px] text-slate-400 tabular-nums shrink-0 pr-1">
-                3
+                4
               </span>
             </button>
 
@@ -501,6 +503,17 @@ export function ExplorerSidebar({
                 >
                   <Users className="w-3.5 h-3.5 text-[#0067C0] shrink-0" />
                   <span className="truncate">Gerenciamento de Usuários</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectSection('admin-sockpuppets')}
+                  className={`${EXPLORER_ROW_BASE} ${
+                    activeSection === 'admin-sockpuppets' ? EXPLORER_ROW_ACTIVE : EXPLORER_ROW_IDLE
+                  }`}
+                >
+                  <ScanSearch className="w-3.5 h-3.5 text-[#0067C0] shrink-0" />
+                  <span className="truncate">Verificação de Fantoches</span>
                 </button>
               </div>
             )}

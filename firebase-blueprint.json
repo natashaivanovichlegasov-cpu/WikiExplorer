@@ -29,6 +29,50 @@
           "type": "string",
           "enum": ["active", "suspended"]
         },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["unverified", "verified", "suspect", "sockpuppet"]
+        },
+        "sockpuppetMasterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verificationNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "verifiedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lgpdConsentAccepted": {
+          "type": "boolean",
+          "description": "Consentimento explícito do titular para tratamento de dados pessoais conforme a LGPD (Art. 7º I e Art. 8º)."
+        },
+        "lgpdConsentVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Versão da Política de Privacidade LGPD aceita pelo titular."
+        },
+        "lgpdConsentAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data e hora do consentimento explícito registrado."
+        },
+        "lgpdConsentRevokedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data e hora de eventual revogação de consentimento pelo titular."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

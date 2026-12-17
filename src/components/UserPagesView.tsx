@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookUser,
+  CheckCircle2,
   Download,
   Edit3,
+  EyeOff,
   Globe,
   Lock,
   MessageSquare,
   Save,
   Send,
   ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
   Trash2,
   User as UserIcon,
   X,
@@ -24,10 +28,15 @@ import {
   loadDiscussionMessages,
   loadUserWikiPage,
   postDiscussionMessage,
+  rectifyUserProfile,
   saveUserWikiPage,
+  updateLgpdConsent,
 } from '../lib/wikiService';
 import {
+  LGPD_DPO_NAME,
+  LGPD_POLICY_VERSION,
   MAX_CONTENT_LEN,
+  MAX_DISPLAY_NAME_LEN,
   MAX_MESSAGE_LEN,
   MAX_TITLE_LEN,
   type DiscussionMessage,
@@ -38,6 +47,7 @@ import {
   type WikiFolder,
 } from '../types/wiki';
 import { WikidotRenderer } from './WikidotRenderer';
+import type { LegalTab } from './LegalModal';
 
 interface UserPagesViewProps {
   currentUser: User;
@@ -52,6 +62,8 @@ interface UserPagesViewProps {
   onOpenTargetUser: (uid: string, pageType: UserPageType) => void;
   onOpenDirectory: () => void;
   onOpenWikiArticle: (articleId: string) => void;
+  onProfileUpdated?: (profile: UserProfile) => void;
+  onOpenLegal?: (tab: LegalTab) => void;
 }
 
 function formatDate(ts?: Timestamp): string {
@@ -78,6 +90,8 @@ export function UserPagesView({
   onOpenTargetUser,
   onOpenDirectory,
   onOpenWikiArticle,
+  onProfileUpdated,
+  onOpenLegal,
 }: UserPagesViewProps) {
   const [page, setPage] = useState<UserWikiPage | null>(null);
   const [messages, setMessages] = useState<DiscussionMessage[]>([]);
@@ -92,7 +106,16 @@ export function UserPagesView({
   const [postingMsg, setPostingMsg] = useState(false);
   const [confirmErase, setConfirmErase] = useState(false);
   const [erasingAccount, setErasingAccount] = useState(false);
+  const [rectifyName, setRectifyName] = useState(
+    currentUserProfile?.displayName || currentUserName
+  );
+  const [lgpdSaving, setLgpdSaving] = useState(false);
+  const [lgpdFeedback, setLgpdFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRectifyName(currentUserProfile?.displayName || currentUserName);
+  }, [currentUserProfile?.displayName, currentUserName]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -452,23 +475,190 @@ export function UserPagesView({
             </article>
 
             {initialMode === 'personal' && page.ownerId === currentUserId && (
-              <section className="mt-8 pt-6 border-t border-slate-200 space-y-4">
-                <h2 className="font-display text-base font-semibold text-slate-900">
-                  Privacidade e Portabilidade de Dados (LGPD / GDPR)
-                </h2>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Exporte uma cópia completa dos seus dados em JSON ou solicite a eliminação do seu
-                  perfil privado e da sua conta Google vinculada.
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
+              <section className="mt-8 pt-6 border-t border-slate-200 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-[#0067C0]" />
+                      <h2 className="font-display text-base font-semibold text-slate-900">
+                        Central de Privacidade e Direitos do Titular (LGPD — Lei nº 13.709/2018)
+                      </h2>
+                    </div>
+                    <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                      Gerencie seu consentimento, confira e retifique seus dados tratados, exporte
+                      uma cópia completa (portabilidade) ou solicite a eliminação integral da conta.
+                      Encarregado (DPO): <strong>{LGPD_DPO_NAME}</strong>.
+                    </p>
+                  </div>
+
+                  {onOpenLegal && (
+                    <div className="flex items-center gap-3 text-xs shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onOpenLegal('privacy')}
+                        className="text-[#0067C0] hover:underline font-medium cursor-pointer"
+                      >
+                        Política LGPD
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenLegal('dpo')}
+                        className="text-[#0067C0] hover:underline font-medium cursor-pointer"
+                      >
+                        Contato DPO (Art. 41º)
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {lgpdFeedback && (
+                  <div className="p-2.5 rounded border border-emerald-200 bg-emerald-50 text-xs text-emerald-800 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>{lgpdFeedback}</span>
+                  </div>
+                )}
+
+                {/* Art. 18º I e II — Transparência e Acesso aos Dados Pessoais */}
+                <div className="border border-slate-200 rounded bg-[#F8FAFC] p-4 space-y-2.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    1. Dados Pessoais Tratados (Art. 18º, I e II)
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+                    <div>
+                      <span className="text-slate-500">Nome de exibição:</span>{' '}
+                      <span className="font-medium text-slate-900">
+                        {currentUserProfile?.displayName || currentUserName}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">E-mail Google:</span>{' '}
+                      <span className="font-medium text-slate-900">
+                        {currentUserProfile?.email || currentUser.email || '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Identificador (UID):</span>{' '}
+                      <span className="font-mono text-slate-700">{currentUserId}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Foto de perfil armazenada:</span>{' '}
+                      <span className="font-medium text-slate-900">
+                        {currentUserProfile?.photoURL ? 'Sim (URL Google)' : 'Minimizada (removida)'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Consentimento LGPD:</span>{' '}
+                      <span className="font-medium text-slate-900">
+                        {currentUserProfile?.lgpdConsentAccepted
+                          ? `Ativo (v.${currentUserProfile.lgpdConsentVersion || LGPD_POLICY_VERSION} · ${formatDate(currentUserProfile.lgpdConsentAt)})`
+                          : 'Pendente / Revogado'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Acervo vinculado:</span>{' '}
+                      <span className="font-medium text-slate-900 tabular-nums">
+                        {folders.length} pastas · {articles.length} artigos
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Art. 18º III e IV — Retificação e Minimização */}
+                <div className="border border-slate-200 rounded bg-white p-4 space-y-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    2. Retificação e Minimização de Dados (Art. 18º, III e IV)
+                  </h3>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div className="flex-1 min-w-[220px]">
+                      <label className="block text-xs text-slate-600 mb-1">
+                        Corrigir Nome de Exibição
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={MAX_DISPLAY_NAME_LEN}
+                        value={rectifyName}
+                        onChange={(e) => setRectifyName(e.target.value)}
+                        className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded focus:outline-none focus:border-[#0067C0]"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={lgpdSaving || !rectifyName.trim()}
+                      onClick={async () => {
+                        setLgpdSaving(true);
+                        setLgpdFeedback(null);
+                        setErrorMsg(null);
+                        try {
+                          const updated = await rectifyUserProfile(currentUserId, {
+                            displayName: rectifyName,
+                          });
+                          if (updated && onProfileUpdated) onProfileUpdated(updated);
+                          setPage((prev) =>
+                            prev ? { ...prev, ownerName: rectifyName.trim() } : prev
+                          );
+                          setLgpdFeedback('Nome de exibição retificado com sucesso.');
+                        } catch (err) {
+                          setErrorMsg(
+                            err instanceof Error ? err.message : 'Erro ao retificar nome.'
+                          );
+                        } finally {
+                          setLgpdSaving(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0067C0] hover:bg-[#0055A0] rounded cursor-pointer disabled:opacity-60"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Salvar Retificação</span>
+                    </button>
+
+                    {currentUserProfile?.photoURL && (
+                      <button
+                        type="button"
+                        disabled={lgpdSaving}
+                        onClick={async () => {
+                          setLgpdSaving(true);
+                          setLgpdFeedback(null);
+                          setErrorMsg(null);
+                          try {
+                            const updated = await rectifyUserProfile(currentUserId, {
+                              displayName: rectifyName || currentUserName,
+                              removePhoto: true,
+                            });
+                            if (updated && onProfileUpdated) onProfileUpdated(updated);
+                            setLgpdFeedback(
+                              'Foto de perfil removida do banco de dados (minimização aplicada).'
+                            );
+                          } catch (err) {
+                            setErrorMsg(
+                              err instanceof Error ? err.message : 'Erro ao remover foto.'
+                            );
+                          } finally {
+                            setLgpdSaving(false);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded cursor-pointer disabled:opacity-60"
+                      >
+                        <EyeOff className="w-3.5 h-3.5 text-slate-600" />
+                        <span>Remover Foto Armazenada</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Art. 18º V, VI e IX — Portabilidade, Revogação e Eliminação */}
+                <div className="flex flex-wrap items-center gap-3 pt-1">
                   <button
                     type="button"
                     onClick={async () => {
                       const talkPage = await loadUserWikiPage(currentUserId, 'talk');
+                      const talkMessages = talkPage
+                        ? await loadDiscussionMessages(talkPage.id)
+                        : [];
                       downloadPersonalDataJson({
                         profile: currentUserProfile,
                         personalPage: page,
                         talkPage,
+                        talkMessages,
                         articles,
                         folders,
                       });
@@ -476,8 +666,33 @@ export function UserPagesView({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-[#0067C0]" />
-                    <span>Exportar Meus Dados (JSON)</span>
+                    <span>Exportar Meus Dados Completos (JSON)</span>
                   </button>
+
+                  {currentUserProfile?.lgpdConsentAccepted && (
+                    <button
+                      type="button"
+                      disabled={lgpdSaving}
+                      onClick={async () => {
+                        setLgpdSaving(true);
+                        setErrorMsg(null);
+                        try {
+                          const updated = await updateLgpdConsent(currentUserId, false);
+                          if (updated && onProfileUpdated) onProfileUpdated(updated);
+                        } catch (err) {
+                          setErrorMsg(
+                            err instanceof Error ? err.message : 'Erro ao revogar consentimento.'
+                          );
+                        } finally {
+                          setLgpdSaving(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100 rounded cursor-pointer disabled:opacity-60"
+                    >
+                      <ShieldOff className="w-3.5 h-3.5" />
+                      <span>Revogar Consentimento LGPD</span>
+                    </button>
+                  )}
 
                   {!confirmErase ? (
                     <button
@@ -486,12 +701,12 @@ export function UserPagesView({
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 rounded cursor-pointer"
                     >
                       <ShieldAlert className="w-3.5 h-3.5" />
-                      <span>Excluir Minha Conta</span>
+                      <span>Excluir Conta e Todos os Dados</span>
                     </button>
                   ) : (
-                    <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded px-3 py-1.5">
+                    <div className="flex flex-wrap items-center gap-2 bg-red-50 border border-red-200 rounded px-3 py-1.5">
                       <span className="text-xs text-red-900 font-medium">
-                        Confirmar exclusão permanente?
+                        Excluir permanentemente perfil, pastas, artigos e páginas?
                       </span>
                       <button
                         type="button"
@@ -509,7 +724,7 @@ export function UserPagesView({
                         }}
                         className="px-2.5 py-1 text-xs font-medium text-white bg-red-700 hover:bg-red-800 rounded cursor-pointer disabled:opacity-60"
                       >
-                        {erasingAccount ? 'Excluindo...' : 'Sim, excluir'}
+                        {erasingAccount ? 'Excluindo...' : 'Sim, excluir tudo'}
                       </button>
                       <button
                         type="button"

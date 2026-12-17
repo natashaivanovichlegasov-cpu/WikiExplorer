@@ -1,5 +1,12 @@
 import type { Timestamp } from 'firebase/firestore';
-import type { UserProfile, UserWikiPage, WikiArticle, WikiFolder } from '../types/wiki';
+import {
+  LGPD_DPO_NAME,
+  type DiscussionMessage,
+  type UserProfile,
+  type UserWikiPage,
+  type WikiArticle,
+  type WikiFolder,
+} from '../types/wiki';
 
 // Zero-dependency CRC32 table for lightweight client-side ZIP export
 const CRC_TABLE = (() => {
@@ -220,20 +227,29 @@ export function downloadPersonalDataJson(params: {
   profile: UserProfile | null;
   personalPage: UserWikiPage | null;
   talkPage: UserWikiPage | null;
+  talkMessages?: DiscussionMessage[];
   articles: WikiArticle[];
   folders: WikiFolder[];
 }): void {
   const exportedAt = new Date().toISOString();
   const payload = {
     source: 'WikiExplorer',
-    legalBasis: 'LGPD (Lei nº 13.709/2018) / GDPR — Portabilidade de Dados Pessoais',
+    legalBasis: 'LGPD (Lei nº 13.709/2018 — Art. 18º V) / GDPR — Portabilidade de Dados Pessoais',
+    controllerAndDpo: LGPD_DPO_NAME,
     exportedAt,
     profile: params.profile
       ? {
           uid: params.profile.uid,
           displayName: params.profile.displayName,
           email: params.profile.email,
+          hasPhotoURL: Boolean(params.profile.photoURL),
           status: params.profile.status,
+          lgpdConsent: {
+            accepted: Boolean(params.profile.lgpdConsentAccepted),
+            version: params.profile.lgpdConsentVersion || null,
+            consentedAt: tsToIso(params.profile.lgpdConsentAt),
+            revokedAt: tsToIso(params.profile.lgpdConsentRevokedAt),
+          },
           createdAt: tsToIso(params.profile.createdAt),
           updatedAt: tsToIso(params.profile.updatedAt),
         }
@@ -249,6 +265,13 @@ export function downloadPersonalDataJson(params: {
         content: p.content,
         updatedAt: tsToIso(p.updatedAt),
       })),
+    talkMessages: (params.talkMessages || []).map((m) => ({
+      id: m.id,
+      authorId: m.authorId,
+      authorName: m.authorName,
+      body: m.body,
+      createdAt: tsToIso(m.createdAt),
+    })),
     folders: params.folders.map((f) => ({ id: f.id, name: f.name, parentId: f.parentId })),
     articles: params.articles.map((a) => serializeArticleForExport(a, params.folders)),
   };
