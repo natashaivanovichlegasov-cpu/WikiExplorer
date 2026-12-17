@@ -426,14 +426,14 @@ export function AdminDatabaseExplorer() {
       {/* Main Split: Tree + Content */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Internal OS Tree Pane */}
-        <aside className="hidden md:flex w-60 shrink-0 bg-[#F8FAFC] border-r border-slate-200 flex-col select-none overflow-y-auto p-2">
+        <aside className="hidden md:flex w-60 shrink-0 bg-[#F3F5F8] border-r border-slate-200 flex-col select-none overflow-y-auto px-1.5 py-2">
           <button
             type="button"
             onClick={() => navigate({ kind: 'root' })}
-            className={`w-full flex items-center gap-1.5 px-2 py-1.5 rounded text-xs font-semibold cursor-pointer ${
+            className={`w-full flex items-center gap-1.5 px-1.5 py-1 rounded-[3px] border text-[13px] font-medium transition-colors cursor-pointer ${
               currentLoc.kind === 'root'
-                ? 'bg-[#E5F1FB] text-[#004E98]'
-                : 'text-slate-800 hover:bg-slate-200/70'
+                ? 'bg-[#E5F1FB] border-[#99C7EC] text-[#004E98]'
+                : 'border-transparent text-slate-800 hover:bg-[#E8EEF5] hover:border-slate-300/60'
             }`}
           >
             <span
@@ -446,7 +446,7 @@ export function AdminDatabaseExplorer() {
                   return next;
                 });
               }}
-              className="p-0.5 rounded hover:bg-slate-300/60"
+              className="w-4 h-4 flex items-center justify-center rounded-[2px] hover:bg-slate-300/60 text-slate-500 shrink-0"
             >
               {treeExpanded.has('root') ? (
                 <ChevronDown className="w-3.5 h-3.5" />
@@ -454,12 +454,12 @@ export function AdminDatabaseExplorer() {
                 <ChevronRight className="w-3.5 h-3.5" />
               )}
             </span>
-            <Database className="w-3.5 h-3.5 text-[#0067C0]" />
-            <span>Firebase Firestore</span>
+            <Database className="w-4 h-4 text-[#0067C0] shrink-0" />
+            <span className="truncate">Firebase Firestore</span>
           </button>
 
           {treeExpanded.has('root') && (
-            <div className="mt-1 pl-4 space-y-0.5">
+            <div className="ml-[11px] pl-2 border-l border-slate-300/80 mt-0.5 space-y-0.5">
               {ROOT_COLLECTIONS.map((col) => {
                 const isSelected =
                   (currentLoc.kind === 'collection' && currentLoc.path === col) ||
@@ -469,10 +469,10 @@ export function AdminDatabaseExplorer() {
                     key={col}
                     type="button"
                     onClick={() => openCollection(col)}
-                    className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-xs cursor-pointer ${
+                    className={`w-full flex items-center gap-1.5 px-1.5 py-1 rounded-[3px] border text-xs transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-[#E5F1FB] text-[#004E98] font-medium'
-                        : 'text-slate-700 hover:bg-slate-200/70'
+                        ? 'bg-[#E5F1FB] border-[#99C7EC] text-[#004E98] font-medium'
+                        : 'border-transparent text-slate-700 hover:bg-[#E8EEF5] hover:border-slate-300/60'
                     }`}
                   >
                     {isSelected ? (
